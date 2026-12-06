@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0a14">
+  <title>开仓体感</title>
+  <style>
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body { margin: 0; min-height: 100%; background: #07070d; }
+    body {
+      color: #ece9ff;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Helvetica Neue", sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+    .app {
+      max-width: 430px;
+      min-height: 100vh;
+      margin: 0 auto;
+      padding: 20px 16px 32px;
+      background:
+        radial-gradient(120% 50% at 0% 0%, rgba(124, 92, 255, 0.28) 0%, rgba(124, 92, 255, 0) 60%),
+        radial-gradient(90% 40% at 100% 25%, rgba(32, 214, 143, 0.10) 0%, rgba(32, 214, 143, 0) 60%),
+        linear-gradient(180deg, #120d24 0%, #0a0a14 45%, #07070d 100%);
+    }
+    @media (min-width: 480px) {
+      body { padding: 24px 0; }
+      .app { min-height: auto; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 22px; }
+    }
+    .num { font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+    .glass { background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(255, 255, 255, 0.08); }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .k { display: block; font-size: 11px; color: #a39fbf; }
+    .v { display: block; margin-top: 2px; font-size: 17px; font-weight: 600; color: #f4f2ff; }
+    .v small { font-size: 11px; font-weight: 400; color: #a39fbf; margin-left: 2px; }
+
+    .brand { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+    .brand-sub { margin: 2px 0 0; font-size: 12px; color: #a39fbf; }
+    .field { margin-top: 16px; }
+    .flabel { display: block; margin-bottom: 6px; font-size: 12px; color: #a39fbf; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chips input, .side input, .scope input, .seg input { position: absolute; opacity: 0; pointer-events: none; }
+    .chips label {
+      padding: 5px 10px; border-radius: 8px; font-size: 13px; color: #a39fbf; cursor: pointer;
+      background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .chips input:checked + label { color: #fff; background: rgba(143, 124, 255, 0.28); border-color: rgba(190, 175, 255, 0.55); }
+    .chips input:focus-visible + label, .side input:focus-visible + label,
+    .scope input:focus-visible + label, .seg input:focus-visible + label { outline: 2px solid #c9bfff; outline-offset: 2px; }
+    .row2 { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 10px; }
+    .stepper { display: flex; align-items: center; height: 42px; border-radius: 10px; overflow: hidden; }
+    .stepper button { width: 42px; height: 100%; border: 0; background: transparent; color: #c9c4e6; font: 500 18px/1 ui-monospace, Menlo, monospace; cursor: pointer; }
+    .stepper button:hover { background: rgba(255, 255, 255, 0.06); }
+    .stepper button:disabled { color: #4a4660; cursor: default; background: transparent; }
+    .stepper output { flex: 1; text-align: center; color: #f4f2ff; font-size: 17px; font-weight: 600; }
+    .side { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; height: 42px; }
+    .side label {
+      display: flex; align-items: center; justify-content: center; border-radius: 10px; cursor: pointer;
+      font-size: 14px; font-weight: 600; color: #a39fbf;
+      background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .side input:checked + label.long { color: #fff; background: rgba(255, 77, 94, 0.22); border-color: rgba(255, 77, 94, 0.65); box-shadow: 0 0 14px rgba(255, 77, 94, 0.22); }
+    .side input:checked + label.short { color: #fff; background: rgba(32, 214, 143, 0.18); border-color: rgba(32, 214, 143, 0.6); box-shadow: 0 0 14px rgba(32, 214, 143, 0.2); }
+    .input {
+      width: 100%; height: 42px; padding: 0 12px; border-radius: 10px;
+      background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #f4f2ff; font: 600 16px/1 ui-monospace, "SF Mono", Menlo, monospace;
+    }
+    .input:focus { outline: none; border-color: rgba(190, 175, 255, 0.6); }
+    .price-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 42px; padding: 0 4px 0 12px; border-radius: 10px; }
+    .price-row .pv { font-size: 17px; font-weight: 600; color: #f4f2ff; }
+    .price-row .pn { margin-left: 8px; font-size: 11px; color: #7d7899; }
+    .linkbtn { border: 0; background: transparent; color: #c9bfff; font: inherit; font-size: 13px; padding: 8px 10px; cursor: pointer; border-radius: 8px; }
+    .linkbtn:hover { background: rgba(255, 255, 255, 0.05); }
+    .price-edit { display: flex; gap: 8px; }
+    .price-edit .input { flex: 1; }
+    .live { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 18px; border-radius: 12px; overflow: hidden; }
+    .live div { padding: 9px 10px; }
+    .live div + div { border-left: 1px solid rgba(255, 255, 255, 0.08); }
+    .note { margin: 6px 0 0; font-size: 11px; color: #7d7899; }
+    .cta {
+      width: 100%; margin-top: 14px; padding: 13px 0; border-radius: 12px; cursor: pointer;
+      border: 1px solid rgba(190, 175, 255, 0.5); color: #fff; font: inherit; font-size: 15px; font-weight: 600;
+      background: linear-gradient(135deg, rgba(143, 124, 255, 0.55), rgba(32, 214, 143, 0.22));
+      box-shadow: 0 0 22px rgba(143, 124, 255, 0.3);
+    }
+    .cta:hover { box-shadow: 0 0 28px rgba(143, 124, 255, 0.45); }
+    .cta[aria-busy="true"] { opacity: 0.6; cursor: wait; }
+    .err { margin: 10px 0 0; font-size: 12px; color: #ff8a96; }
+
+    .back { border: 0; background: transparent; color: #a39fbf; font: inherit; font-size: 13px; padding: 0; margin-bottom: 10px; cursor: pointer; }
+    .back:hover { color: #ece9ff; }
+    .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .title { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+    .title small { margin-left: 6px; font-size: 13px; font-weight: 400; color: #a39fbf; }
+    .icon-btn {
+      width: 28px; height: 28px; flex: none; border-radius: 50%; padding: 0;
+      border: 1px solid rgba(255, 255, 255, 0.14); background: transparent; color: #a39fbf;
+      font: 600 13px/1 ui-monospace, Menlo, monospace; cursor: pointer;
+    }
+    .info-wrap, .mi-wrap { position: relative; display: inline-flex; flex: none; }
+    .tip, .mtip {
+      position: absolute; z-index: 3; width: max-content;
+      background: #1a1630; border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      font-size: 11px; line-height: 1.5; color: #c9c4e6; white-space: normal;
+      opacity: 0; visibility: hidden; transform: translateY(-4px);
+      transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s;
+    }
+    .tip { right: 0; top: 34px; max-width: 260px; padding: 8px 10px; border-radius: 10px; }
+    .info-wrap:hover .tip, .info-wrap:focus-within .tip,
+    .mi-wrap:hover .mtip, .mi-wrap:focus-within .mtip { opacity: 1; visibility: visible; transform: translateY(0); }
+    .info-wrap:hover .icon-btn, .info-wrap:focus-within .icon-btn,
+    .mi-wrap:hover .mi, .mi-wrap:focus-within .mi { border-color: #8f7cff; color: #c9bfff; }
+    @media (prefers-reduced-motion: reduce) { .tip, .mtip { transition: none; transform: none; } }
+
+    .setup { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 14px; border-radius: 12px; overflow: hidden; }
+    .setup div { padding: 9px 10px; }
+    .setup div + div { border-left: 1px solid rgba(255, 255, 255, 0.08); }
+    .scope { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+    .scope label {
+      display: block; text-align: center; padding: 10px 0; border-radius: 12px; cursor: pointer;
+      font-size: 15px; font-weight: 600; color: #a39fbf;
+      background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .scope label small { display: block; margin-top: 1px; font-size: 11px; font-weight: 400; color: #7d7899; }
+    .scope input:checked + label {
+      color: #fff;
+      background: linear-gradient(135deg, rgba(143, 124, 255, 0.40), rgba(32, 214, 143, 0.16));
+      border-color: rgba(32, 214, 143, 0.45);
+      box-shadow: 0 0 18px rgba(32, 214, 143, 0.16);
+    }
+    .scope input:checked + label small { color: #e2dcff; }
+    .seg { display: flex; margin-top: 10px; padding: 3px; border-radius: 10px; }
+    .seg label { flex: 1; text-align: center; padding: 5px 0; border-radius: 7px; font-size: 12px; color: #a39fbf; cursor: pointer; }
+    .seg input:checked + label { background: rgba(255, 255, 255, 0.09); color: #f4f2ff; }
+    .sum { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; margin-top: 14px; padding: 12px 0; border-top: 1px solid rgba(255, 255, 255, 0.07); border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
+    .sum .v { font-size: 21px; }
+    .sum .k { display: flex; align-items: center; gap: 5px; }
+    .sum .p { display: block; margin-top: 1px; font-size: 11px; color: #a39fbf; }
+    .sum .p.loss { color: #20d68f; }
+    .sum .p.gain { color: #ff6b78; }
+    .mi {
+      width: 15px; height: 15px; padding: 0; border-radius: 50%; cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.18); background: transparent; color: #8f8aad;
+      font: 600 9px/1 ui-monospace, Menlo, monospace;
+    }
+    .mtip { top: 20px; max-width: 210px; padding: 7px 9px; border-radius: 9px; }
+    .mi-wrap.l .mtip { left: -40px; }
+    .mi-wrap.r .mtip { right: -8px; }
+    .alert { margin-top: 10px; display: grid; gap: 6px; }
+    .alert p { margin: 0; display: flex; gap: 8px; align-items: baseline; font-size: 13px; color: #ddd8f5; }
+    .alert i { width: 6px; height: 6px; border-radius: 50%; background: #20d68f; flex: none; transform: translateY(-2px); box-shadow: 0 0 10px rgba(32, 214, 143, 0.7); }
+    .panel { margin-top: 14px; padding: 12px 12px 14px; border-radius: 14px; }
+    .panel-title { margin: 0; font-size: 13px; color: #a39fbf; }
+    svg.plot { display: block; width: 100%; height: 150px; margin-top: 8px; overflow: visible; }
+    svg.plot.tall { height: 180px; }
+    svg text { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 11px; fill: #8f8aad; }
+    .readout { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 8px; }
+    .readout .big { font-size: 20px; font-weight: 600; color: #20d68f; text-shadow: 0 0 14px rgba(32, 214, 143, 0.45); }
+    .readout .big small { font-size: 12px; color: #a39fbf; font-weight: 400; margin-right: 4px; text-shadow: none; }
+    .readout .side2 { text-align: right; font-size: 12px; color: #ddd8f5; }
+    .readout .side2 span { display: block; color: #a39fbf; }
+    .range-label { display: block; margin-top: 6px; }
+    input[type="range"] { width: 100%; margin: 6px 0 0; accent-color: #20d68f; }
+    .foot { margin: 6px 0 0; font-size: 11px; color: #7d7899; }
+    details { margin-top: 10px; border-radius: 14px; }
+    summary { list-style: none; cursor: pointer; padding: 12px; display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
+    summary::-webkit-details-marker { display: none; }
+    summary::after { content: "+"; font: 400 16px/1 ui-monospace, Menlo, monospace; color: #a39fbf; }
+    details[open] summary::after { content: "−"; }
+    .dbody { padding: 0 12px 12px; }
+    .dbody .line { margin: 6px 0 0; font-size: 12px; color: #ddd8f5; }
+    .keys { display: grid; gap: 4px; margin-top: 8px; font-size: 12px; color: #ddd8f5; }
+    .keys span { display: flex; align-items: center; gap: 8px; }
+    .keys b { font-weight: 400; }
+    .sw { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section id="p1" aria-label="开仓参数">
+      <h1 class="brand">开仓体感</h1>
+      <p class="brand-sub">开仓前，先看清这笔单会晃多少钱</p>
+
+      <div class="field">
+        <span class="flabel">板块</span>
+        <div class="chips" id="boards" role="radiogroup" aria-label="板块"></div>
+      </div>
+      <div class="field">
+        <span class="flabel">品种</span>
+        <div class="chips" id="products" role="radiogroup" aria-label="品种"></div>
+      </div>
+
+      <div class="field row2">
+        <div>
+          <span class="flabel" id="lots-label">手数</span>
+          <div class="stepper glass" role="group" aria-labelledby="lots-label">
+            <button type="button" id="minus" aria-label="减少一手" disabled>−</button>
+            <output class="num" id="lots" aria-live="polite">1</output>
+            <button type="button" id="plus" aria-label="增加一手">+</button>
+          </div>
+        </div>
+        <div>
+          <span class="flabel">方向</span>
+          <div class="side" role="radiogroup" aria-label="方向">
+            <input type="radio" name="side" id="long" value="long" checked><label class="long" for="long">做多</label>
+            <input type="radio" name="side" id="short" value="short"><label class="short" for="short">做空</label>
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="flabel" id="price-label">开仓价</span>
+        <div class="price-row glass" id="price-view">
+          <span><span class="pv num" id="price-text">—</span><span class="pn num" id="price-note">读取最新价…</span></span>
+          <button type="button" class="linkbtn" id="price-edit-btn" aria-describedby="price-label">改</button>
+        </div>
+        <div class="price-edit" id="price-edit" hidden>
+          <input class="input" id="price" inputmode="decimal" aria-labelledby="price-label">
+          <button type="button" class="linkbtn" id="price-reset">用最新价</button>
+        </div>
+      </div>
+      <div class="field">
+        <label class="flabel" for="equity">总本金（元）</label>
+        <input class="input" id="equity" inputmode="decimal" value="100000">
+      </div>
+
+      <div class="live glass" aria-live="polite">
+        <div><span class="k">名义金额</span><span class="v num" id="l1">—</span></div>
+        <div><span class="k">保证金</span><span class="v num" id="l2">—</span></div>
+        <div><span class="k">保证金占比</span><span class="v num" id="l3">—</span></div>
+      </div>
+      <p class="note" id="margin-note" hidden>这个品种没取到交易所保证金率，只给名义金额。</p>
+
+      <button type="button" class="cta" id="go">看波动体感</button>
+      <p class="err" id="err" hidden></p>
+    </section>
+
+    <section id="p2" aria-label="波动体感" hidden>
+      <button type="button" class="back" id="back">← 改参数</button>
+      <div class="head">
+        <h2 class="title" id="title"></h2>
+        <span class="info-wrap">
+          <button type="button" class="icon-btn" aria-label="口径说明" aria-describedby="tip">i</button>
+          <span class="tip" role="tooltip" id="tip"></span>
+        </span>
+      </div>
+
+      <div class="setup glass">
+        <div><span class="k">保证金</span><span class="v num" id="s1"></span></div>
+        <div><span class="k">保证金占比</span><span class="v num" id="s2"></span></div>
+        <div><span class="k">最小变动</span><span class="v num" id="s3"></span></div>
+      </div>
+
+      <div class="scope" role="radiogroup" aria-label="日度或周度">
+        <input type="radio" name="scope" id="sday" value="day" checked><label for="sday">日度<small>开盘建仓 · 持有 1 日</small></label>
+        <input type="radio" name="scope" id="swk" value="week"><label for="swk">周度<small>开盘建仓 · 持有 5 日</small></label>
+      </div>
+
+      <div class="seg glass" role="radiogroup" aria-label="样本区间">
+        <input type="radio" name="n" id="n20" value="20"><label for="n20">近 20 日</label>
+        <input type="radio" name="n" id="n60" value="60" checked><label for="n60">近 60 日</label>
+        <input type="radio" name="n" id="n120" value="120"><label for="n120">近 120 日</label>
+      </div>
+
+      <div class="sum">
+        <div><span class="k"><span id="k1"></span><span class="mi-wrap l"><button type="button" class="mi" aria-label="指标说明" aria-describedby="t1">i</button><span class="mtip" role="tooltip" id="t1"></span></span></span><span class="v num" id="v1"></span><span class="p num" id="pv1"></span></div>
+        <div><span class="k"><span id="k2"></span><span class="mi-wrap r"><button type="button" class="mi" aria-label="指标说明" aria-describedby="t2">i</button><span class="mtip" role="tooltip" id="t2"></span></span></span><span class="v num" id="v2"></span><span class="p num" id="pv2"></span></div>
+        <div><span class="k"><span id="k3"></span><span class="mi-wrap l"><button type="button" class="mi" aria-label="指标说明" aria-describedby="t3">i</button><span class="mtip" role="tooltip" id="t3"></span></span></span><span class="v num" id="v3"></span><span class="p num loss" id="pv3"></span></div>
+        <div><span class="k"><span id="k4"></span><span class="mi-wrap r"><button type="button" class="mi" aria-label="指标说明" aria-describedby="t4">i</button><span class="mtip" role="tooltip" id="t4"></span></span></span><span class="v num" id="v4"></span><span class="p num gain" id="pv4"></span></div>
+      </div>
+
+      <div class="alert" id="alert"></div>
+
+      <div class="panel glass">
+        <p class="panel-title" id="ptitle"></p>
+        <svg class="plot" id="hist" role="img" aria-label="极差分布"></svg>
+        <div class="readout">
+          <div class="big num"><small>极差 &gt;</small><span id="thr"></span></div>
+          <div class="side2 num"><span id="prob"></span><b id="freq"></b></div>
+        </div>
+        <label class="range-label"><span class="sr">极差阈值（元）</span><input type="range" id="range" min="1" max="2" step="1" value="1"></label>
+        <p class="foot num" id="maxv"></p>
+      </div>
+
+      <details class="glass" id="dt-pnl">
+        <summary>最大浮亏 / 最大浮盈分布</summary>
+        <div class="dbody">
+          <svg class="plot" id="pnl" role="img" aria-label="浮亏和浮盈分布"></svg>
+          <p class="line num" id="pnl-line"></p>
+        </div>
+      </details>
+
+      <details class="glass" id="dt-end" hidden>
+        <summary>第 5 日收盘盈亏分布</summary>
+        <div class="dbody">
+          <svg class="plot" id="end" role="img" aria-label="第 5 日收盘盈亏分布"></svg>
+          <p class="line num" id="end-line"></p>
+        </div>
+      </details>
+
+      <details class="glass" id="dt-k">
+        <summary>K 线 · 极值标注</summary>
+        <div class="dbody">
+          <svg class="plot tall" id="kline" role="img" aria-label="主力日线"></svg>
+          <div class="keys num">
+            <span><i class="sw" style="background:#20d68f"></i><b id="k-over"></b></span>
+            <span><i class="sw" style="background:rgba(143,124,255,0.28)"></i><b id="k-week"></b></span>
+            <span><i class="sw" style="background:transparent;border:1px dashed #b9b2dc"></i><b id="k-day"></b></span>
+          </div>
+        </div>
+      </details>
+    </section>
+  </main>
+  <script>
+    (function () {
+      var WEEK = 5;
+      var GAP_SKIP = 0.08;
+      var NS = "http://www.w3.org/2000/svg";
+      var C = {
+        risk: "#20d68f", gain: "#ff4d5e", bar: "rgba(255,255,255,0.14)", axis: "rgba(255,255,255,0.12)",
+        text: "#8f8aad", center: "#ece9ff", up: "#ff4d5e", down: "#20d68f", band: "rgba(143,124,255,0.18)", grid: "rgba(255,255,255,0.05)"
+      };
+      var fmt = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 0 });
+      var $ = function (id) { return document.getElementById(id); };
+
+      var boards = [];
+      var markets = {};
+      var spec = null;
+      var specToken = 0;
+      var input = { board: "有色", code: "AG", lots: 1, side: "long", entry: null, entryEdited: false, equity: 100000 };
+      var state = { n: 60, scope: "day", thr: { day: null, week: null } };
+      var cache = {};
+      var rows = [];
+
+      function num(v) {
+        var x = Number(String(v == null ? "" : v).replace(/,/g, "").trim());
+        return isFinite(x) ? x : NaN;
+      }
+      function money(v) {
+        var a = Math.abs(v);
+        if (a >= 10000) return (a / 10000).toFixed(a >= 1000000 ? 0 : 1).replace(/\.0$/, "") + "万";
+        return fmt.format(Math.round(a));
+      }
+      function shortYuan(v) {
+        if (v === 0) return "0";
+        if (v >= 10000) return (v / 10000).toFixed(1).replace(/\.0$/, "") + "万";
+        if (v >= 1000) return (v / 1000).toFixed(1).replace(/\.0$/, "") + "千";
+        return fmt.format(v);
+      }
+      function priceText(p) {
+        var digits = Math.abs(p) < 200 ? 3 : (Math.abs(p) < 10000 ? 2 : 0);
+        return new Intl.NumberFormat("zh-CN", { maximumFractionDigits: digits }).format(p);
+      }
+      function pct(v) {
+        var x = v / input.equity * 100;
+        return (x >= 10 ? Math.round(x) : Math.round(x * 10) / 10) + "%";
+      }
+      function sideName() { return input.side === "long" ? "做多" : "做空"; }
+      function marginRatio() {
+        if (!spec) return null;
+        return input.side === "long" ? spec.margin_long : (spec.margin_short || spec.margin_long);
+      }
+      function showErr(msg) {
+        $("err").textContent = msg || "";
+        $("err").hidden = !msg;
+      }
+
+      function radioChip(group, name, value, label, checked, onPick) {
+        var id = name + "-" + value;
+        var r = document.createElement("input");
+        r.type = "radio"; r.name = name; r.id = id; r.value = value; r.checked = checked;
+        var l = document.createElement("label");
+        l.htmlFor = id; l.textContent = label;
+        r.addEventListener("change", function () { if (r.checked) onPick(value); });
+        group.append(r, l);
+      }
+      function renderBoards() {
+        var box = $("boards");
+        box.replaceChildren();
+        boards.forEach(function (b) {
+          radioChip(box, "board", b.name, b.name, b.name === input.board, function (name) {
+            input.board = name;
+            var list = boardProducts();
+            if (!list.some(function (p) { return p.code === input.code; })) selectProduct(list[0].code);
+            renderProducts();
+          });
+        });
+      }
+      function boardProducts() {
+        var b = boards.filter(function (x) { return x.name === input.board; })[0] || boards[0];
+        return b ? b.products : [];
+      }
+      function renderProducts() {
+        var box = $("products");
+        box.replaceChildren();
+        boardProducts().forEach(function (p) {
+          radioChip(box, "product", p.code, p.name, p.code === input.code, selectProduct);
+        });
+      }
+
+      function selectProduct(code) {
+        input.code = code;
+        input.entryEdited = false;
+        $("price-edit").hidden = true;
+        $("price-view").hidden = false;
+        showErr("");
+        loadMarket(code);
+      }
+
+      function loadMarket(code) {
+        var token = ++specToken;
+        spec = null;
+        $("price-text").textContent = "—";
+        $("price-note").textContent = "读取最新价…";
+        renderLive();
+        var p = markets[code] || fetch("data/market/" + encodeURIComponent(code) + ".json")
+          .then(function (res) {
+            return res.json().then(function (data) {
+              if (!res.ok) throw new Error(data.error || "行情没取到");
+              return data;
+            });
+          });
+        markets[code] = p;
+        return p.then(function (data) {
+          if (token !== specToken) return data;
+          spec = data;
+          if (!input.entryEdited) input.entry = data.last_price;
+          renderPrice();
+          renderLive();
+          return data;
+        }).catch(function (e) {
+          delete markets[code];
+          if (token !== specToken) return null;
+          $("price-note").textContent = "最新价没取到";
+          showErr((e && e.message ? e.message : "行情没取到") + "，请稍后再选一次。");
+          return null;
+        });
+      }
+
+      function renderPrice() {
+        if (!spec) return;
+        $("price-text").textContent = priceText(input.entry);
+        $("price-note").textContent = input.entryEdited
+          ? "你填的 · 最新 " + priceText(spec.last_price)
+          : "最新 · " + spec.last_date + " 收盘";
+      }
+
+      function readInput() {
+        input.lots = num($("lots").textContent);
+        input.equity = num($("equity").value);
+        input.side = $("short").checked ? "short" : "long";
+        if (input.entryEdited) input.entry = num($("price").value);
+      }
+      function renderLive() {
+        readInput();
+        var ok = spec && input.lots > 0 && input.entry > 0;
+        var ratio = marginRatio();
+        $("margin-note").hidden = !(spec && ratio == null);
+        if (!ok) {
+          $("l1").textContent = "—"; $("l2").textContent = "—"; $("l3").textContent = "—";
+          return;
+        }
+        var notional = input.entry * spec.multiplier * input.lots;
+        $("l1").textContent = money(notional);
+        if (ratio == null) {
+          $("l2").textContent = "—"; $("l3").textContent = "—";
+          return;
+        }
+        var margin = notional * ratio;
+        $("l2").textContent = money(margin);
+        $("l3").textContent = input.equity > 0 ? pct(margin) : "—";
+      }
+
+      function setLots(v) {
+        var n = Math.max(1, Math.min(999, v));
+        $("lots").textContent = String(n);
+        $("minus").disabled = n <= 1;
+        showErr("");
+        renderLive();
+      }
+
+      function stats(n) {
+        if (cache[n]) return cache[n];
+        var K = input.entry * spec.multiplier * input.lots;
+        var long = input.side === "long";
+        var sl0 = rows.slice(rows.length - n);
+        var day = { span: [], loss: [], gain: [], end: [] };
+        sl0.forEach(function (r) {
+          var up = (r.h - r.o) / r.o * K, dn = (r.o - r.l) / r.o * K;
+          day.span.push((r.h - r.l) / r.o * K);
+          day.loss.push(long ? dn : up);
+          day.gain.push(long ? up : dn);
+          day.end.push(long ? r.c - r.o : r.o - r.c);
+        });
+        var week = { span: [], loss: [], gain: [], end: [], win: [] };
+        for (var i = 0; i + WEEK <= sl0.length; i++) {
+          var sl = sl0.slice(i, i + WEEK);
+          if (sl.slice(1).some(function (r) { return r.roll || r.gap > GAP_SKIP; })) continue;
+          var b = sl[0].o;
+          var hi = Math.max.apply(null, sl.map(function (r) { return r.h; }));
+          var lo = Math.min.apply(null, sl.map(function (r) { return r.l; }));
+          var up = Math.max(hi - b, 0) / b * K, dn = Math.max(b - lo, 0) / b * K;
+          var end = (sl[WEEK - 1].c - b) / b * K;
+          week.span.push((hi - lo) / b * K);
+          week.loss.push(long ? dn : up);
+          week.gain.push(long ? up : dn);
+          week.end.push(long ? end : -end);
+          week.win.push(i);
+        }
+        cache[n] = { rows: sl0, day: day, week: week, move: sl0[sl0.length - 1].c / sl0[0].c - 1 };
+        return cache[n];
+      }
+
+      function q(arr, p) {
+        var s = arr.slice().sort(function (a, b) { return a - b; });
+        var pos = (s.length - 1) * p, lo = Math.floor(pos), hi = Math.ceil(pos);
+        return s[lo] + (s[hi] - s[lo]) * (pos - lo);
+      }
+      function niceStep(raw) {
+        var pow = Math.pow(10, Math.floor(Math.log10(raw)));
+        var steps = [1, 2, 2.5, 5, 10];
+        for (var i = 0; i < steps.length; i++) if (steps[i] * pow >= raw) return steps[i] * pow;
+        return 10 * pow;
+      }
+      function axisFor(maxVal, bins) {
+        var bw = niceStep(Math.max(maxVal, 1) / bins);
+        var nb = Math.floor(maxVal / bw) + 1;
+        return { bw: bw, nb: nb, max: nb * bw };
+      }
+      function el(name, attrs, parent) {
+        var e = document.createElementNS(NS, name);
+        for (var k in attrs) e.setAttribute(k, String(attrs[k]));
+        if (parent) parent.appendChild(e);
+        return e;
+      }
+      function text(parent, x, y, s, anchor, fill) {
+        var t = el("text", { x: x, y: y, "text-anchor": anchor || "start" }, parent);
+        if (fill) t.style.fill = fill;
+        t.textContent = s;
+        return t;
+      }
+      function clear(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+      function size(svg) { var r = svg.getBoundingClientRect(); return { w: r.width, h: r.height }; }
+      function src(s) { return state.scope === "day" ? s.day : s.week; }
+      function frame(sz) { return { L: 4, T: 18, W: sz.w - 8, H: sz.h - 38, h: sz.h }; }
+      function binShares(values, lo, w, n) {
+        var c = new Array(n).fill(0);
+        values.forEach(function (v) { c[Math.max(0, Math.min(n - 1, Math.floor((v - lo) / w)))] += 1; });
+        return c.map(function (k) { return k / values.length; });
+      }
+
+      function setMetric(i, k, v, p, tip) {
+        $("k" + i).textContent = k;
+        $("v" + i).textContent = v;
+        $("pv" + i).textContent = p || "";
+        $("t" + i).textContent = tip || "";
+      }
+
+      function renderSetup() {
+        var title = $("title");
+        title.replaceChildren(document.createTextNode(spec.name + (spec.contract ? " " + spec.contract : "")));
+        var sm = document.createElement("small");
+        sm.textContent = fmt.format(input.lots) + "手 · " + sideName();
+        title.appendChild(sm);
+        var ratio = marginRatio();
+        var margin = ratio == null ? null : input.entry * spec.multiplier * input.lots * ratio;
+        $("s1").textContent = margin == null ? "—" : money(margin);
+        $("s2").textContent = margin == null ? "—" : pct(margin);
+        var s3 = $("s3");
+        if (spec.tick) {
+          var tickYuan = spec.tick * spec.multiplier * input.lots;
+          s3.replaceChildren(document.createTextNode(new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 }).format(tickYuan)));
+          var u = document.createElement("small");
+          u.textContent = "元";
+          s3.appendChild(u);
+        } else {
+          s3.textContent = "—";
+        }
+        var tip = $("tip");
+        tip.replaceChildren(
+          document.createTextNode("每日开盘价建仓，金额按你的开仓价换算。"),
+          document.createElement("br"),
+          document.createTextNode("数据 " + spec.source + " · 截至 " + spec.last_date + "，历史统计非预测。")
+        );
+      }
+
+      function renderSummary() {
+        var s = stats(state.n);
+        var isDay = state.scope === "day";
+        var d = src(s);
+        var long = input.side === "long";
+        var o = isDay ? "开盘" : "第 1 日开盘";
+        var hi = isDay ? "当日最高" : "5 日最高";
+        var lo = isDay ? "当日最低" : "5 日最低";
+        var cl = isDay ? "收盘" : "第 5 日收盘";
+        var med = q(d.span, 0.5);
+        setMetric(1, (isDay ? "日" : "周") + "极差中位数", money(med), "本金 " + pct(med), hi + " − " + lo + "，取中位数");
+        var wins = d.end.filter(function (v) { return v > 0; }).length;
+        setMetric(2, "收盘胜率", Math.round(wins / d.end.length * 100) + "%", wins + "/" + d.end.length + (isDay ? " 日" : " 次"),
+          cl + (long ? "高于" : "低于") + o + "的" + (isDay ? "天数" : "次数") + "占比");
+        var loss = q(d.loss, 0.5), gain = q(d.gain, 0.5);
+        setMetric(3, "浮亏中位数", money(loss), "本金 " + pct(loss), (long ? o + " − " + lo : hi + " − " + o) + "，取中位数");
+        setMetric(4, "浮盈中位数", money(gain), "本金 " + pct(gain), (long ? hi + " − " + o : o + " − " + lo) + "，取中位数");
+
+        var box = $("alert");
+        box.replaceChildren();
+        var against = (long && s.move <= -0.08) || (!long && s.move >= 0.08);
+        if (against) {
+          var p = document.createElement("p");
+          p.appendChild(document.createElement("i"));
+          p.appendChild(document.createTextNode("近 " + state.n + " 日区间涨跌 " + (s.move < 0 ? "−" : "+") + Math.round(Math.abs(s.move) * 100) + "%，" + sideName() + "浮亏偏大"));
+          box.appendChild(p);
+        }
+      }
+
+      var range = $("range");
+      function histAxis(scope) {
+        var isDay = (scope || state.scope) === "day";
+        var all = isDay ? stats(120).day.span.concat(stats(20).day.span) : stats(120).week.span.concat(stats(20).week.span);
+        return axisFor(Math.max.apply(null, all), isDay ? 18 : 17);
+      }
+      function syncRange() {
+        var s = stats(state.n);
+        ["day", "week"].forEach(function (sc) {
+          if (state.thr[sc] != null) return;
+          var a = histAxis(sc);
+          state.thr[sc] = Math.ceil(q((sc === "day" ? s.day : s.week).span, 0.8) / a.bw) * a.bw;
+        });
+        var ax = histAxis();
+        state.thr[state.scope] = Math.max(ax.bw, state.thr[state.scope]);
+        range.min = String(ax.bw);
+        range.max = String(ax.max - ax.bw);
+        range.step = String(ax.bw);
+        range.value = String(state.thr[state.scope]);
+        $("dt-end").hidden = state.scope === "day";
+      }
+
+      function renderHist() {
+        var svg = $("hist"), sz = size(svg);
+        var isDay = state.scope === "day";
+        $("ptitle").textContent = isDay ? "日极差分布" : "周极差分布";
+        var s = stats(state.n);
+        var vals = src(s).span;
+        var ax = histAxis();
+        var thr = state.thr[state.scope];
+        var over = vals.filter(function (v) { return v > thr; }).length;
+        var p = over / vals.length * 100;
+        $("thr").textContent = fmt.format(thr) + " 元";
+        $("prob").textContent = "超出样本 " + over + "/" + vals.length;
+        $("freq").textContent = "占比 " + Math.round(p) + "%";
+        var top = Math.max.apply(null, vals), label;
+        if (isDay) {
+          label = "最大值 " + money(top) + "（" + s.rows[vals.indexOf(top)].d + "）";
+        } else {
+          var wi = s.week.win[vals.indexOf(top)];
+          label = "最大值 " + money(top) + "（" + s.rows[wi].d + "~" + s.rows[wi + WEEK - 1].d + "）";
+        }
+        $("maxv").textContent = label;
+        svg.setAttribute("aria-label", (isDay ? "日" : "周") + "极差分布，大于 " + fmt.format(thr) + " 元的占 " + Math.round(p) + "%，" + label);
+        if (sz.w <= 0) return;
+        clear(svg);
+        var shares = binShares(vals, 0, ax.bw, ax.nb);
+        var yMax = Math.max(0.05, Math.max.apply(null, shares)) * 1.15;
+        var f = frame(sz);
+        var X = function (v) { return f.L + v / ax.max * f.W; };
+        var Y = function (pp) { return f.T + f.H - pp / yMax * f.H; };
+        el("line", { x1: f.L, x2: f.L + f.W, y1: f.T + f.H, y2: f.T + f.H, stroke: C.axis }, svg);
+        shares.forEach(function (pp, i) {
+          if (pp <= 0) return;
+          var a = i * ax.bw;
+          el("rect", { x: X(a) + 1, y: Y(pp), width: Math.max(1, X(a + ax.bw) - X(a) - 2), height: f.T + f.H - Y(pp), rx: 1.5, fill: a >= thr ? C.risk : C.bar }, svg);
+        });
+        var med = q(vals, 0.5), mx = X(med);
+        el("line", { x1: mx, x2: mx, y1: f.T - 4, y2: f.T + f.H, stroke: C.text, "stroke-dasharray": "3 3" }, svg);
+        var right = mx < f.L + f.W * 0.6;
+        text(svg, mx + (right ? 4 : -4), f.T - 6, "中位数 " + money(med), right ? "start" : "end");
+        var tx = X(thr);
+        el("line", { x1: tx, x2: tx, y1: f.T - 4, y2: f.T + f.H, stroke: C.risk, "stroke-width": 1.5 }, svg);
+        var binPx = f.W / ax.nb;
+        var stepBins = Math.max(1, Math.ceil(46 / binPx));
+        var ticks = [];
+        for (var b = 0; b < ax.nb; b += stepBins) ticks.push(b);
+        if (ticks.length > 1 && (ax.nb - ticks[ticks.length - 1]) * binPx < 52) ticks.pop();
+        ticks.push(ax.nb);
+        ticks.forEach(function (b, i) {
+          var t = b * ax.bw;
+          el("line", { x1: X(t), x2: X(t), y1: f.T + f.H, y2: f.T + f.H + 3, stroke: C.axis }, svg);
+          text(svg, X(t), f.h - 4, shortYuan(t), i === 0 ? "start" : (i === ticks.length - 1 ? "end" : "middle"));
+        });
+      }
+
+      function renderPnl() {
+        var svg = $("pnl"), sz = size(svg);
+        var isDay = state.scope === "day";
+        var d = src(stats(state.n));
+        var ml = q(d.loss, 0.5), mg = q(d.gain, 0.5);
+        $("pnl-line").textContent = sideName() + " · " + (isDay ? "日度" : "周度") + "：浮亏中位数 " + money(ml) + "（本金 " + pct(ml) + "），浮盈中位数 " + money(mg) + "（本金 " + pct(mg) + "）";
+        svg.setAttribute("aria-label", $("pnl-line").textContent);
+        if (sz.w <= 0) return;
+        clear(svg);
+        var ax = axisFor(Math.max.apply(null, d.loss.concat(d.gain)), isDay ? 16 : 15);
+        var loss = binShares(d.loss, 0, ax.bw, ax.nb), gain = binShares(d.gain, 0, ax.bw, ax.nb);
+        var yMax = Math.max(0.05, Math.max.apply(null, loss.concat(gain))) * 1.15;
+        var f = frame(sz);
+        var X = function (v) { return f.L + (v + ax.max) / (2 * ax.max) * f.W; };
+        var Y = function (pp) { return f.T + f.H - pp / yMax * f.H; };
+        el("line", { x1: f.L, x2: f.L + f.W, y1: f.T + f.H, y2: f.T + f.H, stroke: C.axis }, svg);
+        [[loss, -1, C.risk], [gain, 1, C.gain]].forEach(function (cfg) {
+          cfg[0].forEach(function (pp, i) {
+            if (pp <= 0) return;
+            var a = cfg[1] * i * ax.bw, b = cfg[1] * (i + 1) * ax.bw;
+            el("rect", { x: Math.min(X(a), X(b)) + 1, y: Y(pp), width: Math.max(1, Math.abs(X(b) - X(a)) - 2), height: f.T + f.H - Y(pp), rx: 1.5, fill: cfg[2] }, svg);
+          });
+        });
+        el("line", { x1: X(0), x2: X(0), y1: f.T - 4, y2: f.T + f.H, stroke: C.center }, svg);
+        text(svg, X(0) - 6, f.T - 6, "← 浮亏", "end", C.risk);
+        text(svg, X(0) + 6, f.T - 6, "浮盈 →", "start", C.gain);
+        text(svg, f.L, f.h - 4, shortYuan(ax.max), "start");
+        text(svg, X(0), f.h - 4, "建仓价", "middle");
+        text(svg, f.L + f.W, f.h - 4, shortYuan(ax.max), "end");
+      }
+
+      function renderEnd() {
+        var svg = $("end"), sz = size(svg);
+        var vals = stats(state.n).week.end;
+        var med = q(vals, 0.5);
+        var wins = vals.filter(function (v) { return v > 0; }).length;
+        $("end-line").textContent = sideName() + " · 第 5 日收盘：中位数 " + (med < 0 ? "−" : "+") + money(med) + "，胜率 " + Math.round(wins / vals.length * 100) + "%（" + wins + "/" + vals.length + "）";
+        svg.setAttribute("aria-label", $("end-line").textContent);
+        if (sz.w <= 0) return;
+        clear(svg);
+        var ax = axisFor(Math.max.apply(null, vals.map(Math.abs)), 14);
+        var shares = binShares(vals, -ax.max, ax.bw, ax.nb * 2);
+        var yMax = Math.max(0.05, Math.max.apply(null, shares)) * 1.15;
+        var f = frame(sz);
+        var X = function (v) { return f.L + (v + ax.max) / (2 * ax.max) * f.W; };
+        var Y = function (pp) { return f.T + f.H - pp / yMax * f.H; };
+        el("line", { x1: f.L, x2: f.L + f.W, y1: f.T + f.H, y2: f.T + f.H, stroke: C.axis }, svg);
+        shares.forEach(function (pp, i) {
+          if (pp <= 0) return;
+          var a = -ax.max + i * ax.bw;
+          el("rect", { x: X(a) + 1, y: Y(pp), width: Math.max(1, X(a + ax.bw) - X(a) - 2), height: f.T + f.H - Y(pp), rx: 1.5, fill: a < 0 ? C.risk : C.gain }, svg);
+        });
+        el("line", { x1: X(0), x2: X(0), y1: f.T - 4, y2: f.T + f.H, stroke: C.center }, svg);
+        text(svg, X(0) - 6, f.T - 6, "← 收盘亏", "end", C.risk);
+        text(svg, X(0) + 6, f.T - 6, "收盘赚 →", "start", C.gain);
+        text(svg, f.L, f.h - 4, shortYuan(ax.max), "start");
+        text(svg, X(0), f.h - 4, "建仓价", "middle");
+        text(svg, f.L + f.W, f.h - 4, shortYuan(ax.max), "end");
+      }
+
+      function renderK() {
+        var svg = $("kline"), sz = size(svg);
+        var s = stats(state.n), rs = s.rows;
+        var top = 0;
+        s.day.span.forEach(function (v, i) { if (v > s.day.span[top]) top = i; });
+        var hasWeek = s.week.span.length > 0;
+        var wTop = hasWeek ? s.week.span.indexOf(Math.max.apply(null, s.week.span)) : -1;
+        var wi = hasWeek ? s.week.win[wTop] : -1;
+        var thr = state.thr.day, over = s.day.span.filter(function (v) { return v > thr; }).length;
+        $("k-over").textContent = "日极差 > " + fmt.format(thr) + " 元：" + over + " 日";
+        $("k-week").textContent = hasWeek ? "周极差最大值 " + rs[wi].d + "~" + rs[wi + WEEK - 1].d + "：" + money(s.week.span[wTop]) : "周极差：样本不够";
+        $("k-day").textContent = "日极差最大值 " + rs[top].d + "：" + money(s.day.span[top]);
+        svg.setAttribute("aria-label", spec.name + "主力日线，近 " + state.n + " 日。" + $("k-over").textContent + "；" + $("k-week").textContent + "；" + $("k-day").textContent);
+        if (sz.w <= 0) return;
+        clear(svg);
+        var lo = Math.min.apply(null, rs.map(function (r) { return r.l; }));
+        var hi = Math.max.apply(null, rs.map(function (r) { return r.h; }));
+        var pad = (hi - lo) * 0.06 || hi * 0.01;
+        lo -= pad * 2; hi += pad;
+        var L = 4, R = 52, T = 6, B = 20, W = sz.w - L - R, H = sz.h - T - B;
+        var step = W / rs.length;
+        var body = Math.max(1, Math.min(10, step * 0.7));
+        var X = function (i) { return L + step * (i + 0.5); };
+        var Y = function (v) { return T + (hi - v) / (hi - lo) * H; };
+        if (hasWeek) el("rect", { x: X(wi) - step / 2, y: T, width: step * WEEK, height: H, fill: C.band }, svg);
+        el("line", { x1: X(top), x2: X(top), y1: T, y2: T + H, stroke: "#b9b2dc", "stroke-dasharray": "3 3" }, svg);
+        var span = hi - lo;
+        var axisFmt = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: span >= 50 ? 0 : span >= 5 ? 1 : span >= 0.5 ? 2 : 3 });
+        [0.05, 0.5, 0.95].forEach(function (fr) {
+          var v = lo + span * fr, yy = Y(v);
+          el("line", { x1: L, x2: L + W, y1: yy, y2: yy, stroke: C.grid }, svg);
+          text(svg, sz.w - 2, yy + 4, axisFmt.format(v), "end");
+        });
+        rs.forEach(function (r, i) {
+          var col = r.c >= r.o ? C.up : C.down;
+          el("line", { x1: X(i), x2: X(i), y1: Y(r.h), y2: Y(r.l), stroke: col, "stroke-width": 1 }, svg);
+          var bt = Y(Math.max(r.o, r.c)), bb = Y(Math.min(r.o, r.c));
+          el("rect", { x: X(i) - body / 2, y: bt, width: body, height: Math.max(1, bb - bt), fill: col }, svg);
+          if (s.day.span[i] > thr) {
+            el("rect", { x: X(i) - Math.max(body, 2) / 2, y: T + H - 4, width: Math.max(body, 2), height: 3, fill: C.risk }, svg);
+          }
+        });
+        [0, Math.floor((rs.length - 1) / 2), rs.length - 1].forEach(function (i, k) {
+          text(svg, X(i), sz.h - 4, rs[i].d, k === 0 ? "start" : (k === 2 ? "end" : "middle"));
+        });
+      }
+
+      function renderAll() {
+        renderSetup();
+        renderSummary();
+        renderHist();
+        renderPnl();
+        renderEnd();
+        renderK();
+      }
+
+      function showPage(n) {
+        $("p1").hidden = n !== 1;
+        $("p2").hidden = n !== 2;
+        window.scrollTo({ top: 0 });
+      }
+
+      $("minus").addEventListener("click", function () { setLots(num($("lots").textContent) - 1); });
+      $("plus").addEventListener("click", function () { setLots(num($("lots").textContent) + 1); });
+      $("equity").addEventListener("input", function () { showErr(""); renderLive(); });
+      $("price").addEventListener("input", function () { showErr(""); renderLive(); });
+      document.querySelectorAll('input[name="side"]').forEach(function (r) { r.addEventListener("change", renderLive); });
+      $("price-edit-btn").addEventListener("click", function () {
+        if (!spec) return;
+        input.entryEdited = true;
+        $("price").value = String(input.entry);
+        $("price-view").hidden = true;
+        $("price-edit").hidden = false;
+        $("price").focus();
+        $("price").select();
+      });
+      $("price-reset").addEventListener("click", function () {
+        input.entryEdited = false;
+        if (spec) input.entry = spec.last_price;
+        $("price-edit").hidden = true;
+        $("price-view").hidden = false;
+        renderPrice();
+        renderLive();
+      });
+
+      $("go").addEventListener("click", function () {
+        var btn = $("go");
+        var pending = markets[input.code];
+        if (!pending) { loadMarket(input.code); pending = markets[input.code]; }
+        btn.setAttribute("aria-busy", "true");
+        btn.textContent = "计算中…";
+        Promise.resolve(pending).then(function () {
+          readInput();
+          if (!spec) throw new Error("行情还没取到，请稍后再试。");
+          if (!(input.entry > 0)) throw new Error("开仓价要大于 0，请重新填写。");
+          if (!(input.equity > 0)) throw new Error("本金要大于 0，请重新填写。");
+          showErr("");
+          renderPrice();
+          rows = spec.bars.map(function (b, i) {
+            var prev = i > 0 ? spec.bars[i - 1][4] : b[1];
+            return { d: b[0], o: b[1], h: b[2], l: b[3], c: b[4], roll: !!b[5], gap: Math.abs(b[1] / prev - 1) };
+          });
+          cache = {};
+          state.thr = { day: null, week: null };
+          showPage(2);
+          syncRange();
+          renderAll();
+        }).catch(function (e) {
+          showErr(e && e.message ? e.message : "计算失败，请稍后再试。");
+        }).then(function () {
+          btn.removeAttribute("aria-busy");
+          btn.textContent = "看波动体感";
+        });
+      });
+      $("back").addEventListener("click", function () { showPage(1); });
+
+      document.querySelectorAll('input[name="n"]').forEach(function (r) {
+        r.addEventListener("change", function () { if (r.checked) { state.n = Number(r.value); syncRange(); renderAll(); } });
+      });
+      document.querySelectorAll('input[name="scope"]').forEach(function (r) {
+        r.addEventListener("change", function () { if (r.checked) { state.scope = r.value; syncRange(); renderAll(); } });
+      });
+      range.addEventListener("input", function () {
+        state.thr[state.scope] = Number(range.value);
+        renderHist();
+        if (state.scope === "day") renderK();
+      });
+      ["dt-pnl", "dt-end", "dt-k"].forEach(function (id) {
+        $(id).addEventListener("toggle", function () { if (spec && rows.length) { renderPnl(); renderEnd(); renderK(); } });
+      });
+      if (window.ResizeObserver) {
+        var ro = new ResizeObserver(function () {
+          if (!$("p2").hidden && rows.length) { renderHist(); renderPnl(); renderEnd(); renderK(); }
+        });
+        ["hist", "pnl", "end", "kline"].forEach(function (id) { ro.observe($(id)); });
+      }
+
+      fetch("data/boards.json").then(function (res) { return res.json(); }).then(function (data) {
+        boards = data.boards || [];
+        if (!boards.length) throw new Error(data.error || "板块没取到");
+        if (!boards.some(function (b) { return b.name === input.board; })) input.board = boards[0].name;
+        if (!boardProducts().some(function (p) { return p.code === input.code; })) input.code = boardProducts()[0].code;
+        renderBoards();
+        renderProducts();
+        loadMarket(input.code);
+      }).catch(function (e) {
+        showErr((e && e.message ? e.message : "板块没取到") + "，请刷新页面重试。");
+      });
+    })();
+  </script>
+</body>
+</html>

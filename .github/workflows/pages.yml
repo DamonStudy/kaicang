@@ -28,7 +28,7 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python scripts/open_calc.py --export site
         env:
-          TUSHARE_TOKEN: ${{ secrets.TUSHARE_TOKEN }}
+          TUSHARE_TOKEN: ${{ secrets.TUSHARE }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

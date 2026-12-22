@@ -24,6 +24,7 @@ import urllib.request
 import warnings
 import webbrowser
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -223,7 +224,7 @@ def _ts_call(api: str, params: dict, fields: str = "") -> pd.DataFrame:
         {"api_name": api, "token": token, "params": params, "fields": fields}
     ).encode()
     req = urllib.request.Request(
-        "http://api.tushare.pro",
+        "https://api.tushare.pro",
         data=payload,
         headers={"Content-Type": "application/json"},
     )
@@ -262,8 +263,9 @@ def _finish_bars(df: pd.DataFrame) -> pd.DataFrame:
 
 def fetch_bars_tushare(code: str, exchange: str) -> pd.DataFrame:
     """按主力映射把各合约日线拼成连续行情。最后一根是当前主力的收盘价。"""
-    end = datetime.now().strftime("%Y%m%d")
-    start = (datetime.now() - timedelta(days=450)).strftime("%Y%m%d")
+    now = datetime.now(ZoneInfo("Asia/Shanghai"))
+    end = now.strftime("%Y%m%d")
+    start = (now - timedelta(days=450)).strftime("%Y%m%d")
     index = _ts_index(code, exchange)
     mapping = _ts_call(
         "fut_mapping",
@@ -358,8 +360,9 @@ def load_market(ak, symbol: str, exchange: str) -> tuple[pd.DataFrame, dict | No
 
 
 def fetch_bars(ak, code: str) -> pd.DataFrame:
-    end = datetime.now().strftime("%Y%m%d")
-    start = (datetime.now() - timedelta(days=450)).strftime("%Y%m%d")
+    now = datetime.now(ZoneInfo("Asia/Shanghai"))
+    end = now.strftime("%Y%m%d")
+    start = (now - timedelta(days=450)).strftime("%Y%m%d")
     raw = ak.futures_main_sina(symbol=code, start_date=start, end_date=end)
     if raw is None or raw.empty:
         raise CalcError(f"{code} 没有拉到日线。")
@@ -1051,27 +1054,35 @@ def export_site(out_dir: str) -> None:
     shutil.copyfile(WEB_DIR / "index.html", out / "index.html")
     boards = _boards()
     _write_json(out / "data" / "boards.json", {"boards": boards})
-    done, failed = [], []
+    done, failed = {}, []
     for board in boards:
         for item in board["products"]:
             code = item["code"]
             try:
-                _write_json(out / "data" / "market" / f"{code}.json", market_payload(code))
-                done.append(code)
+                payload = market_payload(code)
+                _write_json(out / "data" / "market" / f"{code}.json", payload)
+                done[code] = payload
                 print(f"ok   {code} {item['name']}", flush=True)
             except Exception as exc:
                 failed.append(code)
                 print(f"fail {code} {item['name']}：{exc}", flush=True)
     _write_json(
         out / "data" / "meta.json",
-        {"updated": datetime.now().strftime("%Y-%m-%d %H:%M"), "products": len(done), "failed": failed},
+        {"updated": datetime.now(ZoneInfo("Asia/Shanghai")).strftime("%Y-%m-%d %H:%M"), "products": len(done), "failed": failed},
     )
     print(f"导出到 {out}：成功 {len(done)} 个，失败 {len(failed)} 个。", flush=True)
     if not done:
         raise SystemExit("一个品种都没导出来。")
 
-    from mobile_site import export_mobile
-    export_mobile(out, _CACHE["bars"], PRODUCTS, EX_NAME, YUAN_PER_POINT)
+    from mobile_site import eligible_quote, export_mobile
+    quotes = export_mobile(out, _CACHE["bars"], PRODUCTS, EX_NAME, YUAN_PER_POINT, _ts_call, done)
+    for code, payload in done.items():
+        df, _, _ = _CACHE["bars"][code]
+        latest_day = df.iloc[-1]["date"].strftime("%Y-%m-%d")
+        quote = eligible_quote(quotes.get(code), latest_day)
+        if quote is not None:
+            payload["quote"] = quote
+            _write_json(out / "data" / "market" / f"{code}.json", payload)
 
 
 class Handler(BaseHTTPRequestHandler):

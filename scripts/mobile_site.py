@@ -7,6 +7,8 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
 
+from session_quotes import build_quotes
+
 EXTRA = {
     "大商所": "B豆二 JD鸡蛋 FB纤维板 RR粳米 LG原木",
     "郑商所": "RS菜籽 WH强麦 JR粳稻 RI早籼稻 LR晚籼稻 CY棉纱 CJ红枣 PK花生 SH烧碱 PR瓶片",
@@ -45,7 +47,13 @@ def write_page(out, items):
     (target / "index.html").write_text(template.replace("/*MARKETS*/{}", encoded),encoding="utf-8")
 
 
-def export_mobile(out, cache, products, exchanges, multipliers):
+def eligible_quote(quote, latest_day):
+    if quote and quote["trade_date"] > latest_day and quote["at"][:10] >= latest_day:
+        return quote
+    return None
+
+
+def export_mobile(out, cache, products, exchanges, multipliers, ts_call, main_codes=()):
     items = {}
     catalog = {code:(name, exchanges[ex]) for code,(name,ex) in products.items()}
     for exchange, group in EXTRA.items():
@@ -77,5 +85,11 @@ def export_mobile(out, cache, products, exchanges, multipliers):
                 name,exchange=catalog[code]
                 items[code]=dict(code=code,name=name,exchange=exchange,multiplier=multipliers[code],
                                  bars=bars,rates=[],source="新浪主连")
+    quotes = build_quotes(sorted(set(items).union(main_codes)), ts_call)
+    for code, item in items.items():
+        quote = eligible_quote(quotes.get(code), item["bars"][-1][0])
+        if quote is not None:
+            item["quote"] = quote
     write_page(out, items)
     print(f"手机版导出完成，共 {len(items)} 个品种。", flush=True)
+    return quotes

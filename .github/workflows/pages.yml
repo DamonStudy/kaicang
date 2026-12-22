@@ -2,8 +2,9 @@ name: 更新数据并发布
 
 on:
   schedule:
-    # 北京时间每个工作日 18:00，日线收盘数据已出
-    - cron: "0 10 * * 1-5"
+    # 北京时间周一至周五 15:27 和 23:07，GitHub Actions 排队可能延迟。
+    - cron: "27 7 * * 1-5"
+    - cron: "7 15 * * 1-5"
   workflow_dispatch:
   push:
     branches: [main]

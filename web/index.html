@@ -216,13 +216,14 @@
       <div class="field">
         <span class="flabel" id="price-label">开仓价</span>
         <div class="price-row glass" id="price-view">
-          <span><span class="pv num" id="price-text">—</span><span class="pn num" id="price-note">读取最新价…</span></span>
+          <span><span class="pv num" id="price-text">—</span><span class="pn num" id="price-note">读取参考价…</span></span>
           <button type="button" class="linkbtn" id="price-edit-btn" aria-describedby="price-label">改</button>
         </div>
         <div class="price-edit" id="price-edit" hidden>
           <input class="input" id="price" inputmode="decimal" aria-labelledby="price-label">
-          <button type="button" class="linkbtn" id="price-reset">用最新价</button>
+          <button type="button" class="linkbtn" id="price-reset">用参考价</button>
         </div>
+        <p class="note" id="price-source" aria-live="polite" hidden></p>
       </div>
       <div class="field">
         <label class="flabel" for="equity">总本金（元）</label>
@@ -356,6 +357,9 @@
         var digits = Math.abs(p) < 200 ? 3 : (Math.abs(p) < 10000 ? 2 : 0);
         return new Intl.NumberFormat("zh-CN", { maximumFractionDigits: digits }).format(p);
       }
+      function referencePrice(market) {
+        return market.quote ? market.quote.price : market.last_price;
+      }
       function pct(v) {
         var x = v / input.equity * 100;
         return (x >= 10 ? Math.round(x) : Math.round(x * 10) / 10) + "%";
@@ -416,7 +420,8 @@
         var token = ++specToken;
         spec = null;
         $("price-text").textContent = "—";
-        $("price-note").textContent = "读取最新价…";
+        $("price-note").textContent = "读取参考价…";
+        $("price-source").hidden = true;
         renderLive();
         var p = markets[code] || fetch("data/market/" + encodeURIComponent(code) + ".json")
           .then(function (res) {
@@ -429,14 +434,14 @@
         return p.then(function (data) {
           if (token !== specToken) return data;
           spec = data;
-          if (!input.entryEdited) input.entry = data.last_price;
+          if (!input.entryEdited) input.entry = referencePrice(data);
           renderPrice();
           renderLive();
           return data;
         }).catch(function (e) {
           delete markets[code];
           if (token !== specToken) return null;
-          $("price-note").textContent = "最新价没取到";
+          $("price-note").textContent = "参考价没取到";
           showErr((e && e.message ? e.message : "行情没取到") + "，请稍后再选一次。");
           return null;
         });
@@ -444,10 +449,23 @@
 
       function renderPrice() {
         if (!spec) return;
+        var quote = spec.quote;
+        var session = quote && quote.kind === "night" ? "夜盘" : "日盘";
         $("price-text").textContent = priceText(input.entry);
         $("price-note").textContent = input.entryEdited
-          ? "你填的 · 最新 " + priceText(spec.last_price)
-          : "最新 · " + spec.last_date + " 收盘";
+          ? "手填 · 参考 " + priceText(referencePrice(spec))
+          : quote ? session + "快照" : "日线收盘";
+        $("price-reset").textContent = quote ? "用参考价" : "用收盘价";
+        $("price-source").replaceChildren(
+          document.createTextNode(spec.source + " · 完整日线截至 " + spec.last_date)
+        );
+        if (quote) {
+          $("price-source").prepend(
+            document.createTextNode(quote.source + " · " + session + "快照 " + quote.at + "（北京时间） · 归属交易日 " + quote.trade_date),
+            document.createElement("br")
+          );
+        }
+        $("price-source").hidden = false;
       }
 
       function readInput() {
@@ -585,7 +603,7 @@
         tip.replaceChildren(
           document.createTextNode("每日开盘价建仓，金额按你的开仓价换算。"),
           document.createElement("br"),
-          document.createTextNode("数据 " + spec.source + " · 截至 " + spec.last_date + "，历史统计非预测。")
+          document.createTextNode(spec.source + " · 完整日线截至 " + spec.last_date + "，历史统计非预测。")
         );
       }
 
@@ -832,7 +850,7 @@
       });
       $("price-reset").addEventListener("click", function () {
         input.entryEdited = false;
-        if (spec) input.entry = spec.last_price;
+        if (spec) input.entry = referencePrice(spec);
         $("price-edit").hidden = true;
         $("price-view").hidden = false;
         renderPrice();

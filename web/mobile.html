@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>开仓计算器 · 期货</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--ink:#152e38;--muted:#667982;--line:#e1e8eb;--teal:#007f75;--soft:#eff4f5;--red:#db584f;--green:#07805f}
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6f8;color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,p{margin:0}
+h1{font-size:21px;letter-spacing:.4px}
+h2{font-size:17px;font-weight:650}
+button,select,input{font:inherit;color:inherit;outline-offset:3px;accent-color:var(--teal)}
+button,select{cursor:pointer}button{background:none;border:0;padding:0}
+button:disabled{cursor:default;opacity:.5}
+button:hover:not(:disabled){filter:brightness(.93)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #13b6a3}
+svg{display:block;flex:none}
+[hidden]{display:none!important}
+header{background:white;border-bottom:1px solid var(--line)}
+.wrap,main,footer{width:min(1120px,93%);margin:auto}
+.wrap,.row,.inline,.title,.toggle,.field{display:flex;align-items:center}
+.wrap,.row{justify-content:space-between}
+.wrap{height:74px}
+.inline,.title{gap:10px}
+.brand{background:#007e74;color:white;padding:7px;border-radius:11px}
+.help{font-weight:500;gap:6px;font-size:13px;white-space:nowrap}
+#asof{color:var(--muted);font-size:12px;padding-right:20px;border-right:1px solid var(--line);margin-right:10px}
+#asof:before{content:"";display:inline-block;width:7px;height:7px;border-radius:100%;background:#11a78e;margin:0 8px 1px 0}
+main{display:grid;grid-template-columns:310px minmax(0,1fr);gap:22px;margin-top:28px;align-items:stretch}
+.card{background:white;border:1px solid var(--line);border-radius:18px;box-shadow:0 3px 8px #213c4804}
+form{padding:24px;display:flex;flex-direction:column;gap:14px}
+.title svg,.link{color:var(--teal)}
+.link{font-size:13px;gap:5px;font-weight:500}
+label,.label{display:block;color:#47606b;font-size:13px;font-weight:500}
+label,.label{margin-bottom:7px}
+.field,select{border:1px solid #d8e2e5;background:#fff;border-radius:9px;width:100%;height:44px}
+.field{padding:0 13px;color:var(--muted);font-size:13px;gap:6px}
+.field:focus-within,select:focus{border-color:#1da59a;box-shadow:0 0 0 3px #0e9a8f13}
+input{background:none;border:none;width:100%;min-width:0;padding:0;font-size:16px;font-weight:550;color:var(--ink);outline:none!important;appearance:textfield}
+input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{-webkit-appearance:none}
+input::placeholder{font-weight:400;font-size:14px}
+select{appearance:none;padding:0 32px 0 12px;font-size:15px;font-weight:550;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 20 20'%3E%3Cpath d='m5 8 5 5 5-5' fill='none' stroke='%2347606b' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 10px center}
+.step{padding:0;overflow:hidden}
+.step input{text-align:center}
+.step button{height:100%;font-size:21px;background:#f7f9fa;flex:0 0 44px;color:#385460}
+.step button:first-child{border-right:1px solid var(--line)}
+.step button:last-child{border-left:1px solid var(--line)}
+.toggle{background:#eff3f5;border-radius:9px;gap:2px;padding:4px}
+.toggle button{flex:1;border-radius:6px;font-weight:550;white-space:nowrap;padding:6px 14px;color:#546a73;font-size:13px}
+.toggle [aria-pressed=true]{background:white;color:var(--teal);box-shadow:0 1px 4px #18354b18}
+#side{gap:8px;background:none;padding:0}
+#side button{display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid #dce4e7;height:43px;font-size:14px;border-radius:9px}
+#side [aria-pressed=true]{background:#fff1ef;color:#d84c42;border-color:#ed897d;box-shadow:none}
+#side #short[aria-pressed=true]{background:#e8f8f1;color:var(--green);border-color:#48ac8a}
+#closePrice{font-size:12px;margin-bottom:7px}
+#details,.primary{margin-top:auto;background:var(--teal);color:white;font-size:15px;font-weight:600;padding:13px;border-radius:10px;justify-content:center}
+#results{min-width:0;display:grid;grid-template-rows:auto 1fr;gap:18px;position:relative}
+#overview{background:linear-gradient(112deg,#102e39,#0c4149 74%,#09555a);position:relative;isolation:isolate;overflow:hidden;border-radius:18px;padding:23px 30px;color:white}
+#waves{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+#summary{font-size:14px;gap:9px;flex-wrap:wrap;font-weight:550}
+.tag{background:#ffffff16;border:1px solid #ffffff18;color:#ccf7ed;padding:2px 9px;border-radius:6px;font-size:12px}
+#margin{font-size:clamp(30px,3.5vw,43px);line-height:1.2;font-weight:620;letter-spacing:-1px;overflow-wrap:anywhere}
+#overview small{color:#b6ced2;font-size:13px}
+#overview .value{font-size:19px;font-weight:560;display:block;margin-top:2px}
+#marginLabel{margin:14px 0 4px}
+.metrics{margin-top:18px;gap:38px}
+.metrics>div+div{padding-left:35px;border-left:1px solid #ffffff25}
+#ring{width:144px;height:144px;position:relative;flex:none;display:grid;place-content:center;text-align:center;gap:3px;margin-right:13px}
+#ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+#arc{transition:stroke-dasharray .3s}
+#ratio{font-size:24px;font-weight:600;letter-spacing:-.6px}
+#risk{padding:23px 28px 21px;min-width:0;display:flex;flex-direction:column;gap:20px}
+#window{font-weight:500;width:auto;font-size:13px;height:35px;border-radius:8px}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr)}
+.kpis>div{padding-left:clamp(10px,3vw,40px);border-left:1px solid var(--line)}
+.kpis>div:first-child{padding-left:0;border:0}
+.kpis span{font-size:13px;color:var(--muted)}
+.kpis b{display:block;font-size:26px;font-weight:610;letter-spacing:-.5px;margin:3px 0}
+.kpis small{font-size:12px;color:var(--muted)}
+#hits{color:var(--red)}
+.legend{gap:16px;color:var(--muted);font-size:12px;flex-wrap:wrap}
+.dot{display:inline-block;width:9px;height:9px;border-radius:2px;background:#20ad9d;margin-right:6px}
+.hot{background:#f07c69}
+.dash{display:inline-block;width:16px;border-top:2px dashed #da715f;margin:0 6px 3px 0}
+#graph{min-height:180px;flex:1;position:relative;touch-action:pan-y}
+#plot{position:absolute;inset:0;width:100%;height:100%}
+#tip{position:absolute;pointer-events:none;color:white;font-size:12px;white-space:pre;line-height:1.7;background:#112f3bf5;padding:9px 13px;border-radius:8px;box-shadow:0 5px 14px #10354322}
+#footnote{font-size:12px;line-height:1.6;color:var(--muted)}
+#status{place-content:center;position:absolute;inset:0;display:grid;justify-items:center;text-align:center;padding:15px;background:#f5f9faed;border-radius:16px;font-weight:550;gap:14px;z-index:2}
+#status.loading:before{content:"";width:22px;height:22px;border:3px solid #c2e9e1;border-top-color:var(--teal);border-radius:50%;animation:spin .85s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+#results[aria-busy=true] #status{background:#f5f9faed}
+#results[aria-busy=true] #overview,#results[aria-busy=true] #risk{visibility:hidden}
+footer{font-size:12px;color:var(--muted);margin:18px auto 25px;gap:8px;flex-wrap:wrap}
+dialog{color:var(--ink);border:0;border-radius:18px;width:min(540px,94vw);padding:25px;box-shadow:0 12px 70px #0a313535}
+dialog::backdrop{background:#0b253567;backdrop-filter:blur(3px)}
+dialog p{margin-top:14px;color:#4f6570;line-height:1.8}
+dialog .row button{line-height:1;font-size:26px;color:var(--muted)}
+table{border-collapse:collapse;width:100%;margin-top:15px;font-size:13px}
+td,th{text-align:right;border-bottom:1px solid var(--line);padding:11px 0}
+td:first-child,th:first-child{text-align:left}
+th{color:var(--muted);font-weight:500}
+#info{font-size:13px}
+@media(max-width:980px){
+main{grid-template-columns:264px minmax(0,1fr);gap:15px}
+#risk,form,#overview{padding:19px}
+#ring{width:115px;height:115px;margin:0}
+#ratio{font-size:20px}
+.metrics{gap:20px}.metrics>div+div{padding-left:20px}
+.kpis b{font-size:22px}
+#controls{gap:6px}
+#controls button{padding:6px 9px}
+}
+@media(max-width:805px){
+main{grid-template-columns:1fr;margin-top:16px}
+.wrap{height:62px}
+form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+form>.row,#details,#rateGroup{grid-column:1/-1}
+#details{padding:10px}
+#graph{min-height:218px}
+#asof{border:0;margin:0;padding:0}
+}
+@media(max-width:580px){
+.wrap,main,footer{width:94%}
+#asof{display:none}h1{font-size:18px}h2{font-size:16px}
+#overview,form,#risk{padding:16px;border-radius:14px}
+#summary{gap:5px;font-size:13px}
+#ring{width:96px;height:96px}#ratio{font-size:17px}
+#margin{font-size:27px}#marginLabel{margin-top:9px}
+#overview small,.kpis span{font-size:12px}
+#overview .value{font-size:16px}
+#overview .metrics{gap:12px;margin-top:12px}
+.metrics>div+div{padding-left:12px}
+#risk{gap:16px}
+.kpis b{font-size:clamp(15px,4.7vw,23px)}
+.kpis small{font-size:11px}
+.kpis>div{padding-left:9px}
+.legend{gap:9px;font-size:11px}
+.title{gap:6px}
+#risk .title svg{display:none}
+#controls button,#window{font-size:12px}
+#controls button{padding:5px 8px}
+#window{padding-left:8px;padding-right:24px;background-position:right 6px center}
+input{font-size:15px}
+#side button{padding:0;gap:3px;font-size:13px}
+#side svg{width:14px}
+#side{gap:4px}
+.step button{flex-basis:34px}
+#closePrice{font-size:11px}
+.field{padding:0 9px}
+.step{padding:0}
+#graph{min-height:180px}
+footer{font-size:11px}
+}
+#results.pending{opacity:.64}
+.kpis b,.metrics b,#ratio,td{overflow-wrap:anywhere}
+#ratio{max-width:100px}
+#results[aria-busy=true]{opacity:1}
+@media(max-width:580px){#ratio{max-width:79px}#footnote{font-size:11px}}
+@media(max-width:410px){#closePrice{max-width:93px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#side svg{display:none}#risk>.row:first-child{flex-wrap:wrap;gap:9px}.kpis small{display:block}#summary{max-width:195px}}
+label,.label,.toggle button,.kpis span,#overview small{font-size:14px}
+footer,#footnote,.legend,#closePrice,.kpis small{font-size:12px}
+@media(max-width:580px){input{font-size:16px}#details{font-size:16px}.kpis span,#overview small{font-size:13px}}
+@media(max-width:380px){#closePrice{max-width:71px}#side button{font-size:13px}}
+#dataStamp{grid-column:1/-1;font-size:13px;color:#536b75;text-align:center}
+@media(max-width:805px){#dataStamp{margin-bottom:-4px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<div class="inline"><svg class="brand" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.7"><path d="M5 7v14M12 2v16M19 5v15"/><path d="M5 12v5M12 6v7M19 9v6" stroke-width="4.4"/></svg><h1>开仓计算器</h1></div>
+<div class="inline"><span id="asof">正在获取日线</span><button class="inline help" id="help"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4.5 2.6C12 12.5 12 13 12 14.5M12 16v2"/></svg>计算说明</button></div>
+</div></header>
+<main>
+<form id="form" class="card">
+<div class="row"><h2 class="title"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.9"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg>开仓参数</h2><button class="link inline" type="reset"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7"/></svg>重置</button></div>
+<div><label for="product">合约品种</label><select id="product"><option value="AG">白银 · AG</option></select></div>
+<div><div class="label">交易方向</div><div id="side" class="toggle">
+<button type="button" id="long" aria-pressed="true"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="m2 15 6-6 3 3 7-8m-6 0h6v6"/></svg>做多</button>
+<button type="button" id="short" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="m2 5 6 6 3-3 7 8m-6 0h6v-6"/></svg>做空</button>
+</div></div>
+<div><label for="lots">开仓手数</label><div class="field step"><button id="minus" type="button" aria-label="减少手数">−</button><input type="number" id="lots" min="1" max="1000000" step="1" value="1" inputmode="numeric" required><button id="plus" type="button" aria-label="增加手数">+</button></div></div>
+<div><div class="row"><label for="price">开仓价</label><button type="button" class="link" id="closePrice">取收盘价</button></div><div class="field"><input type="number" id="price" placeholder="默认收盘价" min=".0001" max="100000000" step="any" inputmode="decimal">点</div></div>
+<div><label for="equity">账户资金</label><div class="field"><input type="number" id="equity" value="100000" min=".01" max="1000000000000" step="any" required inputmode="decimal">元</div></div>
+<div><label for="mark">可接受浮亏</label><div class="field"><input type="number" id="mark" value="3000" min="0" max="1000000000000" step="any" required inputmode="decimal">元</div></div>
+<div id="rateGroup"><label for="rate">保证金率（可选）</label><div class="field"><input type="number" id="rate" placeholder="自动获取" min=".001" max="100" step="any" inputmode="decimal">%</div></div>
+<div id="dataStamp" aria-live="polite"></div>
+<button type="button" id="details" class="inline">查看测算明细</button>
+</form>
+<section id="results" aria-busy="true">
+<div id="overview" class="row">
+<svg id="waves" viewBox="0 0 800 220" preserveAspectRatio="none" aria-hidden="true"></svg>
+<div style="min-width:0"><div id="summary" class="inline"></div>
+<div id="marginLabel"><small>预计保证金（元）</small></div><div id="margin">—</div>
+<div class="inline metrics"><div><small>名义价值（元）</small><b class="value" id="nominal">—</b></div><div><small>每点盈亏（元）</small><b class="value" id="perPoint">—</b></div></div>
+</div>
+<div id="ring"><svg viewBox="0 0 120 120" fill="none" stroke-width="8"><circle cx="60" cy="60" r="53" stroke="#ffffff20"/><circle id="arc" cx="60" cy="60" r="53" stroke="#52e1c4" pathLength="100" stroke-dasharray="0 100" stroke-linecap="round"/></svg><b id="ratio">—</b><small>资金占用</small></div>
+</div>
+<section id="risk" class="card">
+<div class="row"><h2 class="title"><svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-linecap="round" stroke-width="2.2"><path d="M3 20h18M5 16V9m7 7V4m7 12v-5"/></svg>历史浮亏分析</h2>
+<div class="inline" id="controls"><div class="toggle" id="period"><button id="day" aria-pressed="true">日内</button><button id="week" aria-pressed="false">持有 5 日</button></div>
+<select id="window" aria-label="样本数量"><option value="20">近 20 日</option><option value="60" selected>近 60 日</option><option value="120">近 120 日</option></select></div></div>
+<div class="kpis"><div><span>浮亏中位数</span><b id="median">—</b><small id="medianPct"></small></div><div><span>最大浮亏</span><b id="max">—</b><small id="maxPct"></small></div><div><span>触线频率</span><b id="hits">—</b><small id="count"></small></div></div>
+<div id="legend" class="inline legend"><span><i class="dot"></i>线内浮亏</span><span><i class="dot hot"></i>触及浮亏线</span><span><i class="dash"></i>浮亏线 <b id="limit"></b></span></div>
+<div id="graph"><svg id="plot" role="img" aria-label="各历史开仓日对应的最大浮亏金额"></svg><div id="tip" hidden></div></div>
+<div class="row"><p id="footnote"></p><button id="switch" class="link" style="white-space:nowrap;margin-left:8px">查看日 K 线</button></div>
+</section>
+<div id="status" role="status" class="loading"><span id="message">正在获取主力连续日线…</span><button class="primary" hidden id="retry">重新加载</button></div>
+</section>
+</main>
+<footer class="row"><span id="source">行情随页面更新</span><span>历史统计仅供参考，实际保证金以期货公司为准</span></footer>
+<dialog id="dialog"><div class="row"><h2 id="heading"></h2><button id="dismiss" aria-label="关闭">×</button></div><div id="info"></div></dialog>
+<script>
+'use strict';
+const markets=/*MARKETS*/{};
+function quote(code){return markets[code]}
+function calc(p,market){
+  const {bars,exchange,code,multiplier,name,rates,fallback}=market;
+  const last=bars.at(-1)[4], entry=p.price?Number(p.price):last;
+  const value=entry*multiplier*p.lots, long=p.side==='long';
+  if(bars.length<p.window)throw Error('日线样本不足，请缩短统计周期。');
+  const near=rates.filter(x=>Math.abs(x.price-entry)<=Math.max(entry*.08,1));
+  let margin_ref=(near.length?near:[...rates]).sort((a,b)=>b.long-a.long)[0]||null;
+  if(p.rate)margin_ref={symbol:'手动输入',long:p.rate/100,short:p.rate/100};
+  const candles=bars.slice(-p.window).map(([d,o,h,l,c])=>({d:d.slice(5),o,h,l,c}));
+  function sample(days){
+    const rows=[];
+    for(let i=Math.max(0,bars.length-p.window-days+1);i<=bars.length-days;i++){
+      const group=bars.slice(i,i+days);
+      if(group.some((row,j)=>j>0&&Math.abs(row[1]/group[j-1][4]-1)>.08))continue;
+      const [date,o]=group[0];
+      const high=Math.max(...group.map(row=>row[2])),low=Math.min(...group.map(row=>row[3]));
+      const down=(o-low)/o*value,up=(high-o)/o*value;
+      rows.push({date:date.slice(5),loss:long?down:up,gain:long?up:down,span:(high-low)/o*value,
+        pnl:(group.at(-1)[4]-o)/o*value*(long?1:-1)});
+    }
+    return rows;
+  }
+  function levels(rows,key){
+    const list=rows.map(row=>row[key]).sort((a,b)=>a-b);
+    if(!list.length)return null;
+    function quantile(p){
+      const t=p*(list.length-1),i=Math.floor(t);
+      return list[i]+(t-i)*(list[Math.ceil(t)]-list[i]);
+    }
+    return {p50_raw:quantile(.5),p80_raw:quantile(.8),p95_raw:quantile(.95)};
+  }
+  const d=sample(1),w=sample(5);
+  const extreme=d.reduce((a,b)=>a.span>=b.span?a:b);
+  const hits=d.filter(row=>p.mark&&row.loss>=p.mark);
+  const losses=list=>list.map(row=>[row.date,row.loss]);
+  const change=last/candles[0].c-1;
+  return {name,exchange,code,multiplier,margin_ref,last,fallback,entry_raw:entry,asof:bars.at(-1)[0],
+    lots:p.lots,side:long?'做多':'做空',losses:{day:losses(d),week:losses(w)},chart:{candles},
+    day_adverse:levels(d,'loss'),day_favorable:levels(d,'gain'),day_span:levels(d,'span'),
+    week_adverse:levels(w,'loss'),week_favorable:levels(w,'gain'),
+    sample_n:d.length,week_n:w.length,week_skipped:Math.min(bars.length-4,p.window)-w.length,
+    day_swing:{avg:cash(d.reduce((n,row)=>n+row.span,0)/d.length),max:cash(extreme.span),max_day:extreme.date},
+    mark_n:hits.length,mark_still_loss:hits.filter(row=>row.pnl<0).length,
+    week_close:w.length?'盈亏中位数为 '+cash(levels(w,'pnl').p50_raw):null,
+    trend_note:change*(long?1:-1)<=-.08?'区间收盘价'+(long?'下跌':'上涨')+pct(Math.abs(change))+'，与所选方向相反，可能放大持有 5 日的历史浮亏。':null};
+}
+
+const $ = id => document.getElementById(id);
+
+const fmt=(x,dp=2)=>x.toLocaleString('zh-CN',{maximumFractionDigits:dp});
+const cash=x=>'¥'+fmt(x,0);
+const pct=x=>fmt(x*100,1)+'%';
+const val=id=>Number($(id).value);
+const put=(id,t)=>$(id).textContent=t;
+const svg=(parent,tag,attrs,text)=>{
+  const element=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  for(const [key,value] of Object.entries(attrs)) element.setAttribute(key,value);
+  if(text!==undefined)element.textContent=text;
+  parent.append(element);
+  return element;
+};
+for(let i=0;i<33;i++){
+  svg($('waves'),'path',{d:'M 220 '+(267-i*2.3)+' C 445 '+(250-i*6.1)+' 439 '+(31+i*4.8)+' 600 '+(104+i*3.2)+' S 780 '+(12+i*5)+' 868 '+(-29+i*4),fill:'none',stroke:'#48d7be','stroke-width':.9,opacity:.16});
+}
+let period='day',side='long',candles=false,record,params,timer,generation=0;
+function press(group,id){
+  for(const button of $(group).children) button.setAttribute('aria-pressed',String(button.id===id));
+}
+async function products(){
+  const data={contracts:Object.values(markets)};
+  const initial=markets.AG?'AG':data.contracts[0].code;
+  const common=['AG','AU','SC','RB','CU'];
+  const select=$('product');
+  const groups=new Map();
+  for(const item of data.contracts){
+    const group=common.includes(item.code)?'常用':item.exchange;
+    if(!groups.has(group))groups.set(group,[]);
+    groups.get(group).push(item);
+  }
+  groups.get('常用')?.sort((a,b)=>common.indexOf(a.code)-common.indexOf(b.code));
+  select.replaceChildren();
+  for(const [name,items] of [...groups].sort(([a],[b])=>(b==='常用')-(a==='常用'))){
+    const group=document.createElement('optgroup');
+    group.label=name;
+    for(const item of items)group.append(new Option(item.name+' · '+item.code,item.code,item.code===initial,item.code===initial));
+    select.append(group);
+  }
+}
+function notice(text,loading=false,retry=false){
+  $('results').setAttribute('aria-busy','true');
+  $('details').disabled=true;
+  $('status').hidden=false;
+  $('status').className=loading?'loading':'';
+  put('message',text);
+  $('retry').hidden=!retry;
+}
+let ready=false, manualPrice=false;
+async function init(){
+  notice('正在获取主力连续日线…',true);
+  $('product').disabled=true;
+  try{
+    await products();
+    $('product').disabled=false;
+    ready=true;
+    request();
+  }catch(e){notice('品种列表暂不可用，请检查网络后重试。',false,true)}
+}
+function request(delay=0){
+  if(!ready)return;
+  clearTimeout(timer);
+  const id=++generation;
+  const available=quote($('product').value).bars.length;
+  for(const option of $('window').options)option.disabled=Number(option.value)>available;
+  if(val('window')>available)$('window').value=available>=60?'60':'20';
+  $('minus').disabled=val('lots')<=1;
+  $('plus').disabled=val('lots')>=1000000;
+  const invalid=$('form').querySelector('input:invalid');
+  if(invalid){
+    notice('请检查'+invalid.labels[0].textContent+'，'+(invalid.id==='lots'?'手数需为正整数。':invalid.id==='mark'?'填 0 可关闭浮亏线。':'请填写有效的正数。'));
+    return;
+  }
+  const payload={product:$('product').value,lots:val('lots'),price:manualPrice?$('price').value:null,
+    equity:val('equity'),mark:val('mark'),side,rate:val('rate'),window:val('window')};
+  $('details').disabled=true;
+  $('results').classList.add('pending');
+  const wait=setTimeout(()=>{if(id===generation)notice('正在测算历史浮亏…',true)},320+delay);
+  timer=setTimeout(async()=>{
+    try{
+      const data=calc(payload,await quote(payload.product));
+      if(id!==generation)return;
+      params=payload;
+      record=data;
+      $('results').classList.remove('pending');
+      $('status').hidden=true;
+      $('results').setAttribute('aria-busy','false');
+      $('details').disabled=false;
+      if(!payload.price && document.activeElement!==$('price'))$('price').value=data.last;
+      render();
+    }catch(e){
+      if(id===generation)notice(e.name==='Error'?e.message:'行情连接超时，请重试或切换品种。',false,true);
+    }finally{clearTimeout(wait)}
+  },delay);
+}
+function tag(text){
+  const el=document.createElement('span');el.className='tag';el.textContent=text;return el;
+}
+function render(){
+  const r=record, p=params;
+  const name=r.name.replace('连续','');
+  const total=r.entry_raw*r.multiplier*p.lots;
+  const rate=r.margin_ref?.[p.side];
+  const occupied=total*rate/p.equity;
+  $('summary').replaceChildren(name+' '+p.product,tag(r.side+' · '+p.lots+' 手'),tag(rate?'保证金率 '+pct(rate):'请填保证金率'));
+  if(occupied>1){const warning=tag('保证金超过账户资金');warning.style.color='#ffb4a2';$('summary').append(warning)}
+  $('rate').placeholder=r.margin_ref&&!p.rate?'参考 '+pct(rate):'可手动填写';
+  put('dataStamp',markets[r.code].source+' · 日线截至 '+r.asof);
+  put('asof',(r.fallback?'备用日线截至 ':'日线截至 ')+r.asof);
+  put('source',(markets[r.code].source)+' · '+r.asof+' · '+r.exchange+(p.rate?' · 手动保证金率':rate?' '+r.margin_ref.symbol+' 参考':''));
+  put('closePrice','收盘 '+fmt(r.last,4));
+  put('margin',rate?fmt(total*rate):'暂无数据');
+  put('nominal',fmt(total));
+  put('perPoint',fmt(r.multiplier*p.lots));
+  put('ratio',rate?pct(occupied):'—');
+  $('ratio').style.fontSize=occupied>=10?'14px':'';
+  $('arc').setAttribute('stroke-dasharray',(rate?Math.min(100,occupied*100):0)+' 100');
+  $('arc').setAttribute('stroke',occupied>1?'#ff987a':'#52e1c4');
+  const rows=r.losses[period];
+  const median=r[period+'_adverse']?.p50_raw;
+  const worst=Math.max(...rows.map(([,x])=>x));
+  const hits=rows.filter(([,x])=>x>=p.mark).length;
+  const enabled=p.mark>0&&rows.length;
+  put('median',rows.length?cash(median):'—');
+  put('max',rows.length?cash(worst):'—');
+  put('hits',enabled?pct(hits/rows.length):'—');
+  $('hits').style.color=enabled&&hits?'var(--red)':'var(--teal)';
+  put('count',enabled?hits+' / '+rows.length+' 个样本':p.mark?'样本不足':'浮亏线已关闭');
+  put('medianPct',rows.length?'占资金 '+pct(median/p.equity):'样本不足');
+  put('maxPct',rows.length?'占资金 '+pct(worst/p.equity):'样本不足');
+  put('limit',cash(p.mark));
+  put('footnote',candles?'主力连续 · 红涨绿跌':period==='day'?'按每日开盘建仓，统计当日最大浮亏。':'含开仓日的 5 日滚动样本，剔除 '+r.week_skipped+' 段异常跳空。');
+  $('legend').hidden=candles;
+  $('plot').setAttribute('aria-label',candles?'主力连续日 K 线':'各历史开仓日对应的最大浮亏金额');
+  $('legend').children[1].hidden=$('legend').children[2].hidden=!p.mark;
+  $('legend').firstElementChild.lastChild.textContent=p.mark?'线内浮亏':'浮亏金额';
+  put('switch',candles?'返回浮亏图':'查看日 K 线');
+  draw();
+}
+function draw(){
+  if(!record)return;
+  const plot=$('plot'), tip=$('tip'), w=plot.clientWidth, h=plot.clientHeight;
+  tip.hidden=true;
+  plot.replaceChildren();
+  const rows=candles?record.chart.candles:record.losses[period];
+  const n=rows.length;
+  const label=(x,y,text,anchor='middle')=>svg(plot,'text',{x,y,'font-size':11,fill:'#758894','text-anchor':anchor},text);
+  if(!n){label(w/2,h/2,'当前周期没有可用样本');return}
+  const low=candles?Math.min(...rows.map(c=>c.l)):0;
+  const high=candles?Math.max(...rows.map(c=>c.h)):Math.max(...rows.map(x=>x[1]));
+  const unit=Math.max((high-low)/4,.01);
+  const power=10**Math.floor(Math.log10(unit));
+  const increment=Math.ceil(unit/power*2)*power/2;
+  const min=candles?low:0;
+  const max=min+increment*4;
+  const left=Math.max(...[0,1,2,3,4].map(i=>fmt(min+increment*i,3).length))*6.8+11;
+  const bottom=h-25, top=10, width=w-left-2, step=width/n;
+  const x=i=>left+(i+.5)*step;
+  const y=v=>bottom-(v-min)/(max-min)*(bottom-top);
+  for(let i=0;i<=4;i++){
+    const price=min+increment*i,py=y(price);
+    label(left-9,py+4,fmt(price,3),'end');
+    svg(plot,'line',{x1:left,x2:w,y1:py,y2:py,stroke:'#e4ebee','stroke-dasharray':i?'3 3':''});
+  }
+  const cursor=svg(plot,'rect',{y:0,width:Math.max(step,3),height:bottom,fill:'#d6e8ea',visibility:'hidden'});
+  const bw=Math.max(1.2,step*(n>60?.72:.63));
+  rows.forEach((item,i)=>{
+    if(candles){
+      const fill=item.c>=item.o?'#e86d5c':'#17a38e';
+      svg(plot,'line',{x1:x(i),x2:x(i),y1:y(item.h),y2:y(item.l),stroke:fill});
+      svg(plot,'rect',{x:x(i)-bw/2,width:bw,y:y(Math.max(item.o,item.c)),height:Math.max(1,Math.abs(y(item.o)-y(item.c))),fill});
+    }else{
+      const amount=item[1];
+      svg(plot,'rect',{x:x(i)-bw/2,width:bw,y:y(amount),height:bottom-y(amount),rx:Math.min(2,bw*.24),fill:params.mark&&amount>=params.mark?'#f07c69':'#20ad9d'});
+    }
+  });
+  if(!candles && params.mark>0 && params.mark<=max){
+    svg(plot,'line',{x1:left,x2:w,y1:y(params.mark),y2:y(params.mark),stroke:'#d56950','stroke-width':1.4,'stroke-dasharray':'5 4'});
+  }
+  const ticks=Math.min(n,Math.max(2,Math.min(7,Math.floor(width/67))));
+  for(let j=0;j<ticks;j++){
+    const i=Math.round(j*(n-1)/Math.max(1,ticks-1));
+    label(Math.max(left+12,Math.min(w-17,x(i))),h-3,candles?rows[i].d:rows[i][0]);
+  }
+  plot.onpointermove=plot.onpointerdown=e=>{
+    const i=Math.floor((e.clientX-plot.getBoundingClientRect().left-left)/step);
+    if(i<0||i>=n){plot.onpointerleave();return}
+    const item=rows[i];
+    cursor.setAttribute('visibility','visible');
+    cursor.setAttribute('x',x(i)-step/2);
+    tip.textContent=candles?item.d+'  '+params.product+' 主连\n开 '+fmt(item.o,4)+'   收 '+fmt(item.c,4)+'\n高 '+fmt(item.h,4)+'   低 '+fmt(item.l,4):
+      item[0]+' 开仓 · '+(period==='day'?'日内':'5 日')+'\n最大浮亏 '+cash(item[1])+'\n占资金 '+pct(item[1]/params.equity);
+    tip.hidden=false;
+    tip.style.top='2px';
+    tip.style.left=Math.max(0,Math.min(w-tip.offsetWidth,x(i)>w*.55?x(i)-tip.offsetWidth-10:x(i)+10))+'px';
+  };
+  plot.onpointerleave=()=>{cursor.setAttribute('visibility','hidden');tip.hidden=true};
+}
+new ResizeObserver(draw).observe($('graph'));
+function show(title,html){
+  put('heading',title);
+  $('info').innerHTML=html;
+  $('dialog').showModal();
+}
+$('help').onclick=()=>show('计算说明',
+  '<p><b>资金占用</b><br>名义价值 = 开仓价 × 合约乘数 × 手数。预计保证金按相近结算价合约的交易所投机比例估算，占用比例为预计保证金除以账户资金。取不到保证金时显示暂无数据。</p>'+
+  '<p><b>浮亏金额</b><br>假设每个样本在开盘建仓。做多看开盘到最低价的跌幅，做空看开盘到最高价的涨幅，乘以当前名义价值。图中金额取正值，日期为开仓日。</p>'+
+  '<p><b>样本与触线</b><br>日内持有至当日收盘，5 日包含开仓当天，按最近 20、60 或 120 个结束日滚动计算。5 日窗口可能重叠，剔除期间隔夜跳空超过 8% 的窗口。浮亏达到或超过设定金额即触线，填 0 可关闭。</p>'+
+  '<p>日线随网站定期更新，取自主力合约或新浪主连。日期以品种旁的标注为准。手填保证金率优先，自动保证金率缺失时可手动填写。账户和仓位参数仅在本机计算。主连换月可能影响统计，未计手续费、滑点和追加保证金。历史结果不预测未来。</p>');
+$('details').onclick=()=>{
+  const r=record;
+  const row=(name,key)=>'<tr><td>'+name+'</td>'+['p50_raw','p80_raw','p95_raw'].map(k=>'<td>'+(r[key]?cash(r[key][k]):'—')+'</td>').join('')+'</tr>';
+  show('测算明细 · '+params.product+' '+r.side+' '+r.lots+' 手',
+    '<p>入场价 '+fmt(r.entry_raw,4)+' 点，合约乘数 '+r.multiplier+'。'+(r.margin_ref?'保证金率按 '+r.margin_ref.symbol+' 估算，资金占用 '+$('ratio').textContent+'。':'未获取到参考保证金率。')+'</p>'+
+    '<table><thead><tr><th>历史分布</th><th>中位数</th><th>80 分位</th><th>95 分位</th></tr></thead><tbody>'+
+    row('日内浮亏','day_adverse')+row('日内浮盈','day_favorable')+row('日内高低差','day_span')+row('5 日浮亏','week_adverse')+row('5 日浮盈','week_favorable')+'</tbody></table>'+
+    '<p>日内共 '+r.sample_n+' 个样本，高低差平均 '+r.day_swing.avg+'，最大 '+r.day_swing.max+'（'+r.day_swing.max_day+'）。'+(params.mark?'其中 '+r.mark_n+' 天浮亏触线，'+r.mark_still_loss+' 天触线后收盘仍亏损。':'')+'</p>'+
+    '<p>5 日共 '+r.week_n+' 个有效窗口。'+(r.week_close?'第 5 日收盘时，'+r.week_close+'。':'')+'</p>'+
+    (r.trend_note?'<p>'+r.trend_note+'</p>':'')+'<p>80 分位表示约八成样本不超过这个金额。历史统计不代表未来表现。</p>');
+};
+$('dismiss').onclick=()=>$('dialog').close();
+$('dialog').onclick=e=>{const box=$('dialog').getBoundingClientRect();if(e.target===$('dialog')&&(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom))$('dialog').close()};
+$('form').onsubmit=e=>{e.preventDefault();request()};
+$('form').onreset=()=>{
+  side='long';period='day';candles=false;manualPrice=false;
+  $('window').value='60';press('side',side);press('period',period);
+  setTimeout(()=>request(),0);
+};
+$('retry').onclick=()=>ready?request():init();
+$('product').onchange=()=>{
+  manualPrice=false;
+  $('rate').value='';
+  $('rate').placeholder='自动获取';
+  $('price').value='';
+  put('closePrice','取收盘价');
+  notice('正在获取主力连续日线…',true);
+  request();
+};
+$('window').onchange=()=>request();
+$('closePrice').onclick=()=>{manualPrice=false;$('price').value='';request()};
+for(const input of document.querySelectorAll('input'))input.oninput=()=>{
+  if(input.id==='price')manualPrice=input.value!=='';
+  request(250);
+};
+for(const id of ['minus','plus'])$(id).onclick=()=>{
+  $('lots').value=Math.min(1000000,Math.max(1,Math.round(val('lots'))+(id==='minus'?-1:1)));
+  request();
+};
+for(const id of ['long','short'])$(id).onclick=()=>{side=id;press('side',side);request()};
+for(const id of ['day','week'])$(id).onclick=()=>{period=id;candles=false;press('period',period);if(record)render()};
+$('switch').onclick=()=>{candles=!candles;render()};
+init();
+</script>
+</body>
+</html>

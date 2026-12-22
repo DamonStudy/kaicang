@@ -1070,6 +1070,9 @@ def export_site(out_dir: str) -> None:
     if not done:
         raise SystemExit("一个品种都没导出来。")
 
+    from mobile_site import export_mobile
+    export_mobile(out, _CACHE["bars"], PRODUCTS, EX_NAME, YUAN_PER_POINT)
+
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
